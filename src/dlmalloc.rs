@@ -657,7 +657,7 @@ impl<A: Allocator> Dlmalloc<A> {
         if alignment < self.min_chunk_size() {
             alignment = self.min_chunk_size();
         }
-        if bytes >= self.max_request() - alignment {
+        if bytes >= self.max_request().saturating_sub(alignment) {
             return ptr::null_mut();
         }
         let nb = self.request2size(bytes);
@@ -1970,6 +1970,14 @@ mod tests {
         assert_eq!(a.granularity, MIN_GRANULARITY * 2);
         assert_eq!(a.max_release_check_rate, 0);
         assert_eq!(a.release_checks, usize::MAX);
+    }
+
+    #[test]
+    fn memalign_with_maximal_granularity_and_alignment() {
+        let mut a = Dlmalloc::new(System::new());
+        let max = 1 << (usize::BITS - 1);
+        assert!(a.set_granularity(max));
+        assert!(unsafe { a.memalign(max, 8) }.is_null());
     }
 
     #[test]
